@@ -17,12 +17,20 @@ jobs:
         php: ["8.3", "8.4", "8.5", "8.6"]
     steps:
       - uses: actions/checkout@v7
+      # The vectors come from the spec repository of the same owner, until clogd/spec is on Packagist.
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/clogd-spec
+          path: spec
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+      - run: composer remove --dev --no-update clogd/spec
       - run: composer update --no-interaction --no-progress
       - run: composer test
+        env:
+          CLOGD_VECTORS: spec/conformance/vectors
       - run: composer analyse
 
   style:

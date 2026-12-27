@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Clogd\Tests\Core\Conformance;
+
+use Clogd\Config;
+use Clogd\ConfigException;
+use Clogd\Diagnostic;
+use Clogd\Extensions;
+use Clogd\Levels;
+use Clogd\OnError;
+use Clogd\Profile;
+use Clogd\Record;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Runs every shared vector a package can run.
+ *
+ * It checks diagnostics, active sinks, effective directives and record cases. Each package says
+ * which profiles it implements and how to build them. A vector runs with its on_error mode,
+ * "throw" when absent: then a vector with an error expects the configuration to be refused, with
+ * exactly its diagnostics.
+ */
+abstract class VectorTestCase extends TestCase
+{
+    /** @return list<Profile> */
+    abstract protected static function implemented(): array;
+
+    /**
+     * @param list<Profile> $profiles
+     * @param array<string, mixed> $vector the vector, for settings an implementation needs
+     */
+    abstract protected static function extensions(array $profiles, array $vector): Extensions;
+
+    /**
+     * @param array<string, mixed> $vector
+     * @param array<string, mixed> $case
+     * @param array<string, mixed> $fields the case's fields
+     */
+    protected static function record(array $vector, array $case, int $severity, array $fields): Record
+    {
+        return new VectorRecord((string) $case['channel'], $severity, $fields, (string) ($case['message'] ?? ''), $case['template'] ?? null);
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function vectors(): array
+    {
+        return Vectors::all();
+    }
+
+    /** @param array<string, mixed> $vector */
+    #[DataProvider('vectors')]
+    public function testVector(array $vector): void
+    {
+        [$config, $codes] = $this->build($vector, $vector['env']);
+
+        if (array_key_exists('diagnostics', $vector)) {
+            self::assertSame($vector['diagnostics'], $codes, 'diagnostics');
+        }
+        if ($config === null) {
+            self::assertFalse(isset($vector['sinks']) || isset($vector['effective']) || isset($vector['cases']), 'a refused configuration has no sinks or cases');
+            return;
+        }
+        if (isset($vector['sinks'])) {
+            self::assertSame($vector['sinks'], $config->sinks(), 'active sinks');
+        }
+        if (isset($vector['effective'])) {
+            $directives = array_column($config->effective($vector['sink']), 'directive');
+            self::assertSame($vector['effective'], implode(', ', $directives), 'effective directives');
+        }
+        $this->assertCases($vector, $config, '');
+    }
+
+    /**
+     * Builds the configuration, or null when it is refused, with its diagnostics either way.
+     *
+     * The diagnostics come as codes and as the diagnostics themselves.
+     *
+     * @param array<string, mixed> $vector
+     * @param array<string, string> $env
+     *
+     * @return array{?Config, list<string>, list<Diagnostic>}
+     */
+    private function build(array $vector, array $env, ?OnError $onError = null): array
+    {
+        try {
+            $config = $this->load($vector, $env, $onError ?? OnError::from($vector['on_error'] ?? 'throw'));
+            return [$config, self::codes($config->diagnostics()), $config->diagnostics()];
+        } catch (ConfigException $e) {
+            return [null, self::codes($e->diagnostics), $e->diagnostics];
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $vector
+     * @param array<string, string> $env
+     */
+    private function load(array $vector, array $env, OnError $onError): Config
+    {
+        $profiles = Vectors::profiles($vector, static::implemented());
+        if ($profiles === null) {
+            self::markTestSkipped('needs a profile this package does not implement');
+        }
+        return Config::builder()
+            ->context($vector['context'] ?? null)
+            ->extensions(static::extensions($profiles, $vector))
+            ->onError($onError)
+            ->separator($vector['separator'] ?? null)
+            ->build($env);
+    }
+
+    /** @param array<string, mixed> $vector */
+    private function assertCases(array $vector, Config $config, string $label): void
+    {
+        $levels = new Levels();
+        foreach ($vector['cases'] ?? [] as $i => $case) {
+            $fields = $case['fields'] ?? [];
+            $severity = $levels->severity($case['level']) ?? throw new \InvalidArgumentException('Unknown level ' . $case['level']);
+            $record = static::record($vector, $case, $severity, $fields);
+            $filter = $config->filter($vector['sink']);
+            $allowed = $filter !== null && !$filter->isOff() && $filter->allows($record);
+            self::assertSame($case['expect'], $allowed, sprintf('%scase %d: %s', $label, $i, json_encode($case)));
+        }
+    }
+
+    /**
+     * @param list<Diagnostic> $diagnostics
+     *
+     * @return list<string>
+     */
+    private static function codes(array $diagnostics): array
+    {
+        return array_map(static fn(Diagnostic $d): string => $d->code->value, $diagnostics);
+    }
+}
