@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Clogd;
+
+use Clogd\Internal\Loader;
+use Clogd\Internal\Name;
+use Clogd\Internal\Variables;
+
+/**
+ * The settings for a Config, and the one step that reads the environment with them.
+ *
+ * An integration and an application both give settings. Immutable: every setter returns a new
+ * builder, so an integration can hand a preset builder to the application, and one builder can
+ * load several environments.
+ *
+ *     $config = Config::builder()
+ *         ->available(['stderr' => [], 'file' => ['path']])
+ *         ->separator('.')
+ *         ->build();
+ */
+final class ConfigBuilder
+{
+    /**
+     * @param array<string, string> $defaults
+     * @param array<string, list<string>>|null $available
+     */
+    private function __construct(
+        private readonly string $prefix = 'LOG_',
+        private readonly array $defaults = [],
+        private readonly ?array $available = null,
+        private readonly ?string $context = null,
+        private readonly Levels $levels = new Levels(),
+        private readonly Extensions $extensions = new Extensions(),
+        private readonly OnError $onError = OnError::Throw,
+        private readonly ?string $separator = null,
+    ) {}
+
+    /**
+     * Creates a builder: Core only, errors refuse the configuration, flat channels, the LOG_ prefix.
+     */
+    public static function create(): self
+    {
+        return new self();
+    }
+
+    /** Sets the prefix of every variable; the compact variable is the prefix without its "_". */
+    public function prefix(string $prefix): self
+    {
+        return $this->with(prefix: $prefix);
+    }
+
+    /** @param array<string, string> $defaults implementation defaults; names without prefix, '' = the compact variable */
+    public function defaults(array $defaults): self
+    {
+        return $this->with(defaults: $defaults);
+    }
+
+    /**
+     * Sets the sinks the implementation provides, each with the names of the options it declares.
+     *
+     * null = any sink, no options.
+     *
+     * @param array<string, list<string>>|null $available
+     */
+    public function available(?array $available): self
+    {
+        if ($available !== null) {
+            $normalized = [];
+            foreach ($available as $sink => $options) {
+                // "my-sink" and "my_sink" are one sink.
+                $normalized[Name::key((string) $sink)] = $options;
+            }
+            $available = $normalized;
+        }
+        return $this->with(available: $available);
+    }
+
+    /** Sets the context, as the integration knows it; null = none. LOG_CONTEXT still wins. */
+    public function context(?string $context): self
+    {
+        return $this->with(context: $context);
+    }
+
+    public function levels(Levels $levels): self
+    {
+        return $this->with(levels: $levels);
+    }
+
+    /**
+     * Sets the extended profiles; without them, Core only.
+     *
+     * Syntax of a profile without its extension gives E_UNSUPPORTED. clogd/extended has all three:
+     * Profiles::all().
+     */
+    public function extensions(Extensions $extensions): self
+    {
+        return $this->with(extensions: $extensions);
+    }
+
+    /**
+     * Sets what errors do.
+     *
+     * Throw refuses the configuration (the default); Block drops what is invalid but builds no sink
+     * that would lose a filter that keeps records out; Drop drops what is invalid and builds every
+     * sink.
+     */
+    public function onError(OnError $onError): self
+    {
+        return $this->with(onError: $onError);
+    }
+
+    /**
+     * Sets the channel hierarchy separator, such as "." or "::".
+     *
+     * A rule for a channel then also covers its descendants. null or '' = flat channels (the
+     * default).
+     *
+     * @throws \InvalidArgumentException when the separator contains whitespace, '"', '*' or '?'
+     */
+    public function separator(?string $separator): self
+    {
+        $separator = $separator === '' ? null : $separator;
+        if ($separator !== null && preg_match('/[\s"*?]/u', $separator) === 1) {
+            throw new \InvalidArgumentException('A channel separator may not contain whitespace, \'"\', \'*\' or \'?\'.');
+        }
+        return $this->with(separator: $separator);
+    }
+
+    /**
+     * Reads the configuration, by looking up names.
+     *
+     * Only pattern variables are found by prefix. To put values above the environment, such as from a
+     * command-line flag, merge them in: build([...getenv(), 'LOG_STDERR' => 'debug']).
+     *
+     * @param array<string, string>|null $env the variables; null = getenv()
+     *
+     * @throws ConfigException with OnError::Throw, when there is an E_ diagnostic
+     */
+    public function build(?array $env = null): Config
+    {
+        $variables = new Variables($this->prefix, $this->defaults, $env ?? getenv());
+        return (new Loader($variables, $this->available, $this->context, $this->levels, $this->extensions, $this->onError, $this->separator))->load();
+    }
+
+    /**
+     * Returns a copy with the given settings changed.
+     *
+     * null keeps a setting; for the settings that may be null, false keeps it.
+     *
+     * @param array<string, string>|null $defaults
+     * @param array<string, list<string>>|null|false $available
+     */
+    private function with(
+        ?string $prefix = null,
+        ?array $defaults = null,
+        array|false|null $available = false,
+        string|false|null $context = false,
+        ?Levels $levels = null,
+        ?Extensions $extensions = null,
+        ?OnError $onError = null,
+        string|false|null $separator = false,
+    ): self {
+        return new self(
+            $prefix ?? $this->prefix,
+            $defaults ?? $this->defaults,
+            $available === false ? $this->available : $available,
+            $context === false ? $this->context : $context,
+            $levels ?? $this->levels,
+            $extensions ?? $this->extensions,
+            $onError ?? $this->onError,
+            $separator === false ? $this->separator : $separator,
+        );
+    }
+}
