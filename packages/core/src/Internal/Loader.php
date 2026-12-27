@@ -15,6 +15,7 @@ use Clogd\Extensions;
 use Clogd\Filter;
 use Clogd\Levels;
 use Clogd\OnError;
+use Clogd\SinkOption;
 
 /**
  * One load of a configuration.
@@ -30,7 +31,7 @@ final class Loader
     private readonly Diagnostics $d;
 
     /**
-     * @param array<string, list<string>>|null $available sink key => its option names; null = any sink
+     * @param array<string, list<SinkOption>>|null $available sink key => its options; null = any sink
      */
     public function __construct(
         private readonly Variables $vars,
@@ -50,7 +51,7 @@ final class Loader
         $context = $this->context();
         [$sections, $named, $sectionGroups] = $this->sections();
         [$sinks, $namedSinks] = $this->activeSinks($context, $named);
-        [$sinkVariables, $options, $patterns] = $this->sinkVariables($sinks);
+        [$sinkVariables, $options, $patterns, $secretOptions, $secrets] = $this->sinkVariables($sinks);
         $globalPatterns = PatternVariables::read('', $this->vars->get(...), $this->vars->withPrefix(...), $this->vars->display(...));
         $base = $this->levelVariable();
 
@@ -71,7 +72,8 @@ final class Loader
             $this->vars->unread(),
             $this->d,
             $groupDirectives,
-            new EnvExport($this->vars->prefix, $sinks, $directives, $groupDirectives, $this->vars->effective(), $this->vars->defaulted(), $namedSinks),
+            new EnvExport($this->vars->prefix, $sinks, $directives, $groupDirectives, $this->vars->effective(), $this->vars->defaulted(), $namedSinks, $secrets),
+            $secretOptions,
         );
     }
 
@@ -186,17 +188,20 @@ final class Loader
     /**
      * Reads the variables of each active sink.
      *
-     * By sink name: its directive variable, declared options and pattern variables.
+     * By sink name: its directive variable, declared options and pattern variables; and which options
+     * are secret, by sink and by full variable name.
      *
      * @param list<string> $sinks
      *
-     * @return array{array<string, array{variable: string, directive: string}>, array<string, array<string, string>>, array<string, PatternVariables>}
+     * @return array{array<string, array{variable: string, directive: string}>, array<string, array<string, string>>, array<string, PatternVariables>, array<string, array<string, true>>, list<string>}
      */
     private function sinkVariables(array $sinks): array
     {
         $sinkVariables = [];
         $options = [];
         $patterns = [];
+        $secretOptions = [];
+        $secrets = [];
         foreach ($sinks as $sink) {
             $env = Config::envName($sink);
             $value = $this->vars->get($env);
@@ -204,14 +209,19 @@ final class Loader
                 $sinkVariables[$sink] = ['variable' => $this->vars->display($env), 'directive' => $value];
             }
             foreach ($this->available[$sink] ?? [] as $option) {
-                $value = $this->vars->get($env . '_' . strtoupper($option));
+                $variable = $env . '_' . strtoupper($option->name);
+                $value = $this->vars->get($variable);
                 if ($value !== null) {
-                    $options[$sink][strtolower($option)] = $value;
+                    $options[$sink][strtolower($option->name)] = $value;
+                }
+                if ($option->secret) {
+                    $secretOptions[$sink][strtolower($option->name)] = true;
+                    $secrets[] = $this->vars->display($variable);
                 }
             }
             $patterns[$sink] = PatternVariables::read($env . '_', $this->vars->get(...), $this->vars->withPrefix(...), $this->vars->display(...));
         }
-        return [$sinkVariables, $options, $patterns];
+        return [$sinkVariables, $options, $patterns, $secretOptions, $secrets];
     }
 
     /**

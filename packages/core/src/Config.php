@@ -18,6 +18,7 @@ final class Config
      * @param array<string, array<string, string>> $options
      * @param list<string> $unread variables under the prefix that nothing read
      * @param array<string, list<array{variable: string, directive: string}>> $groupDirectives
+     * @param array<string, array<string, true>> $secretOptions sink => its secret options, lowercase
      *
      * @internal built by ConfigBuilder::build()
      */
@@ -31,6 +32,7 @@ final class Config
         private readonly Diagnostics $diagnostics,
         private readonly array $groupDirectives,     // referenced group => its directives
         private readonly EnvExport $export,
+        private readonly array $secretOptions = [],
     ) {}
 
     public static function builder(): ConfigBuilder
@@ -137,6 +139,26 @@ final class Config
             $d->add(DiagnosticCode::UnknownVariable, $name, '', 'Nothing reads this variable.');
         }
         return [...$found, ...$d->all()];
+    }
+
+    /**
+     * Shows the configuration in var_dump() and print_r(), with the values of secret options masked.
+     *
+     * @return array<array-key, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        $options = $this->options;
+        foreach ($this->secretOptions as $sink => $names) {
+            foreach (array_keys($names) as $name) {
+                if (isset($options[$sink][$name])) {
+                    $options[$sink][$name] = EnvExport::REDACTED;
+                }
+            }
+        }
+        $info = get_object_vars($this);
+        $info['options'] = $options;
+        return $info;
     }
 
     public static function envName(string $name): string

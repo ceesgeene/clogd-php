@@ -38,7 +38,9 @@ final class Variables
      */
     public function __construct(
         string $prefix,
+        #[\SensitiveParameter]
         array $defaults,
+        #[\SensitiveParameter]
         array $env,
     ) {
         $this->prefix = strtoupper($prefix);

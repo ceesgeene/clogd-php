@@ -24,10 +24,11 @@ final class ConfigBuilder
 {
     /**
      * @param array<string, string> $defaults
-     * @param array<string, list<string>>|null $available
+     * @param array<string, list<SinkOption>>|null $available
      */
     private function __construct(
         private readonly string $prefix = 'LOG_',
+        #[\SensitiveParameter]
         private readonly array $defaults = [],
         private readonly ?array $available = null,
         private readonly ?string $context = null,
@@ -52,17 +53,18 @@ final class ConfigBuilder
     }
 
     /** @param array<string, string> $defaults implementation defaults; names without prefix, '' = the compact variable */
-    public function defaults(array $defaults): self
+    public function defaults(#[\SensitiveParameter] array $defaults): self
     {
         return $this->with(defaults: $defaults);
     }
 
     /**
-     * Sets the sinks the implementation provides, each with the names of the options it declares.
+     * Sets the sinks the implementation provides, each with the options it declares.
      *
-     * null = any sink, no options.
+     * An option is a name, or a SinkOption such as SinkOption::secret('dsn'). null = any sink, no
+     * options.
      *
-     * @param array<string, list<string>>|null $available
+     * @param array<string, list<string|SinkOption>>|null $available
      */
     public function available(?array $available): self
     {
@@ -70,7 +72,10 @@ final class ConfigBuilder
             $normalized = [];
             foreach ($available as $sink => $options) {
                 // "my-sink" and "my_sink" are one sink.
-                $normalized[Name::key((string) $sink)] = $options;
+                $normalized[Name::key((string) $sink)] = array_map(
+                    static fn(string|SinkOption $o): SinkOption => $o instanceof SinkOption ? $o : new SinkOption($o),
+                    $options,
+                );
             }
             $available = $normalized;
         }
@@ -138,7 +143,7 @@ final class ConfigBuilder
      *
      * @throws ConfigException with OnError::Throw, when there is an E_ diagnostic
      */
-    public function build(?array $env = null): Config
+    public function build(#[\SensitiveParameter] ?array $env = null): Config
     {
         $variables = new Variables($this->prefix, $this->defaults, $env ?? getenv());
         return (new Loader($variables, $this->available, $this->context, $this->levels, $this->extensions, $this->onError, $this->separator))->load();
@@ -150,7 +155,7 @@ final class ConfigBuilder
      * null keeps a setting; for the settings that may be null, false keeps it.
      *
      * @param array<string, string>|null $defaults
-     * @param array<string, list<string>>|null|false $available
+     * @param array<string, list<SinkOption>>|null|false $available
      */
     private function with(
         ?string $prefix = null,
@@ -172,5 +177,31 @@ final class ConfigBuilder
             $onError ?? $this->onError,
             $separator === false ? $this->separator : $separator,
         );
+    }
+
+    /**
+     * Shows the settings in var_dump() and print_r(), with the defaults of secret options masked.
+     *
+     * @return array<array-key, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        $secret = [];
+        foreach ($this->available ?? [] as $sink => $options) {
+            foreach ($options as $option) {
+                if ($option->secret) {
+                    $secret[Config::envName($sink) . '_' . strtoupper($option->name)] = true;
+                }
+            }
+        }
+        $defaults = $this->defaults;
+        foreach (array_keys($defaults) as $name) {
+            if (isset($secret[strtoupper((string) $name)])) {
+                $defaults[$name] = EnvExport::REDACTED;
+            }
+        }
+        $info = get_object_vars($this);
+        $info['defaults'] = $defaults;
+        return $info;
     }
 }

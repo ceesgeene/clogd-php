@@ -7,9 +7,18 @@ namespace Clogd;
 use Clogd\Extension\Scanner;
 use Clogd\Internal\Name;
 
-/** A loaded configuration written back out as variables, from Config::exportEnv(). */
+/**
+ * A loaded configuration written back out as variables, from Config::exportEnv().
+ *
+ * Every form holds the variables' values as given, secrets included: do not log them. redacted()
+ * gives the same forms with the values of secret options masked, for showing a configuration to
+ * people.
+ */
 final class EnvExport
 {
+    /** What a secret value is replaced with. */
+    public const REDACTED = '[redacted]';
+
     /**
      * @internal built by ConfigBuilder::build()
      *
@@ -19,16 +28,45 @@ final class EnvExport
      * @param array<string, string> $effective variables that took effect, with prefix
      * @param array<string, true> $defaulted names, with prefix, that have an implementation default
      * @param list<string>|null $namedSinks sinks named by LOG sections, when they set the list
+     * @param list<string> $secrets names, with prefix, of secret options
      */
     public function __construct(
         private readonly string $prefix,
         private readonly array $sinks,
         private readonly array $directives,
         private readonly array $groupDirectives,
+        #[\SensitiveParameter]
         private readonly array $effective,
         private readonly array $defaulted,
         private readonly ?array $namedSinks,
+        private readonly array $secrets = [],
     ) {}
+
+    /**
+     * Returns the same export with the values of secret options masked.
+     *
+     * It does not load back to the same configuration: use it for display only.
+     */
+    public function redacted(): self
+    {
+        $effective = $this->effective;
+        foreach ($this->secrets as $name) {
+            if (isset($effective[$name])) {
+                $effective[$name] = self::REDACTED;
+            }
+        }
+        return new self($this->prefix, $this->sinks, $this->directives, $this->groupDirectives, $effective, $this->defaulted, $this->namedSinks, $this->secrets);
+    }
+
+    /**
+     * Shows the redacted export in var_dump() and print_r().
+     *
+     * @return array<array-key, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return get_object_vars($this->redacted());
+    }
 
     /**
      * Returns the variables that took effect, with prefix.
