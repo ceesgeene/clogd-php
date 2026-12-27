@@ -23,6 +23,7 @@ final class VariablesTest extends TestCase
         self::assertSame('off', $vars->get('FILE')); // an empty value brings the default back
         self::assertSame('stderr: debug', $vars->get(''));
         self::assertNull($vars->get('OTHER'));
+        self::assertSame(['LOG_STDERR' => true, 'LOG_FILE' => true, 'LOG' => true], $vars->defaulted()); // names with a default, in order
     }
 
     public function testAnEmptyValueUnsetsExceptForPatternVariables(): void
@@ -37,6 +38,7 @@ final class VariablesTest extends TestCase
         $vars = new Variables('LOG_', ['FILE' => 'info'], ['LOG_STDERR' => 'debug', 'LOG_STDER' => 'debug', 'LOG' => 'x: y']);
         $vars->get('STDERR');
         $vars->get('MISSING');
+        self::assertSame(['LOG_STDERR' => 'debug'], $vars->effective());
         self::assertSame(['LOG', 'LOG_STDER'], $vars->unread()); // defaults are never linted
         self::assertSame('LOG', $vars->display(''));
         self::assertSame('LOG_GROUP_NOISE', $vars->display('GROUP_NOISE'));

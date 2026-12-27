@@ -18,7 +18,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Runs every shared vector a package can run.
  *
- * It checks diagnostics, active sinks, effective directives and record cases. Each package says
+ * It checks diagnostics, active sinks, effective directives and record cases, then the same after
+ * loading each form of Config::exportEnv(): effective, expanded and compact. Each package says
  * which profiles it implements and how to build them. A vector runs with its on_error mode,
  * "throw" when absent: then a vector with an error expects the configuration to be refused, with
  * exactly its diagnostics.
@@ -71,6 +72,38 @@ abstract class VectorTestCase extends TestCase
             self::assertSame($vector['effective'], implode(', ', $directives), 'effective directives');
         }
         $this->assertCases($vector, $config, '');
+    }
+
+    /**
+     * Checks that each env form loads to the same configuration, with the same diagnostics.
+     *
+     * Expanded and compact are written from what was parsed, so a LOG section without a usable key
+     * and an invalid LOG_LEVEL leave no diagnostic behind there.
+     *
+     * @param array<string, mixed> $vector
+     */
+    #[DataProvider('vectors')]
+    public function testRoundTrip(array $vector): void
+    {
+        [$config, , $diagnostics] = $this->build($vector, $vector['env']);
+        // A refused configuration is exported from the same variables loaded with Drop.
+        $source = $config ?? $this->build($vector, $vector['env'], OnError::Drop)[0];
+        self::assertNotNull($source);
+
+        foreach (['effective', 'expanded', 'compact'] as $form) {
+            $kept = $form === 'effective' ? $diagnostics : array_values(array_filter(
+                $diagnostics,
+                static fn(Diagnostic $d): bool => !str_starts_with($d->code->value, 'E_SECTION_') && !str_ends_with($d->variable, 'LEVEL'),
+            ));
+            [$again, $againCodes] = $this->build($vector, $source->exportEnv()->$form());
+            self::assertSame(self::codes($kept), $againCodes, "$form: diagnostics");
+            $refused = ($vector['on_error'] ?? 'throw') === 'throw' && array_filter($kept, static fn(Diagnostic $d): bool => $d->isError()) !== [];
+            self::assertSame($refused, $again === null, "$form: refused");
+            if ($config !== null && $again !== null) {
+                self::assertSame($config->sinks(), $again->sinks(), "$form: active sinks");
+                $this->assertCases($vector, $again, "$form: ");
+            }
+        }
     }
 
     /**

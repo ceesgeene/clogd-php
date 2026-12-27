@@ -8,6 +8,7 @@ use Clogd\Config;
 use Clogd\ConfigException;
 use Clogd\Diagnostic;
 use Clogd\DiagnosticCode;
+use Clogd\EnvExport;
 use Clogd\Extension\Diagnostics;
 use Clogd\Extension\Scanner;
 use Clogd\Extensions;
@@ -48,7 +49,7 @@ final class Loader
     {
         $context = $this->context();
         [$sections, $named, $sectionGroups] = $this->sections();
-        $sinks = $this->activeSinks($context, $named);
+        [$sinks, $namedSinks] = $this->activeSinks($context, $named);
         [$sinkVariables, $options, $patterns] = $this->sinkVariables($sinks);
         $globalPatterns = PatternVariables::read('', $this->vars->get(...), $this->vars->withPrefix(...), $this->vars->display(...));
         $base = $this->levelVariable();
@@ -60,6 +61,7 @@ final class Loader
             throw new ConfigException($this->d->all());
         }
 
+        $groupDirectives = $parser->groups();
         return new Config(
             $context,
             $sinks,
@@ -68,7 +70,8 @@ final class Loader
             $options,
             $this->vars->unread(),
             $this->d,
-            $parser->groups(),
+            $groupDirectives,
+            new EnvExport($this->vars->prefix, $sinks, $directives, $groupDirectives, $this->vars->effective(), $this->vars->defaulted(), $namedSinks),
         );
     }
 
@@ -154,12 +157,13 @@ final class Loader
      *
      * @param list<string> $named sinks named in the single variable
      *
-     * @return list<string>
+     * @return array{list<string>, list<string>|null} the active sinks, and the named ones when they decided
      */
     private function activeSinks(?string $context, array $named): array
     {
         $list = ($context !== null ? $this->vars->get('SINKS_' . Config::envName($context)) : null) ?? $this->vars->get('SINKS');
         $sinks = $list !== null ? array_map(Name::key(...), Scanner::list($list)) : ($named ?: ['stderr']);
+        $namedSinks = $list === null && $named !== [] ? $named : null;
         $variable = $this->vars->display('SINKS');
         $sinks = array_values(array_filter(array_unique($sinks), function (string $sink) use ($variable): bool {
             if (!Name::isValid($sink)) {
@@ -176,7 +180,7 @@ final class Loader
             }
             return true;
         }));
-        return $sinks;
+        return [$sinks, $namedSinks];
     }
 
     /**

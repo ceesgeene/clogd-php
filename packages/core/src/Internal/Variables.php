@@ -23,6 +23,9 @@ final class Variables
     /** @var array<string, string> name => winning value */
     private array $values = [];
 
+    /** @var array<string, true> full names that have an implementation default */
+    private array $defaulted = [];
+
     /** @var list<string> names that came from the environment */
     private array $fromEnv;
 
@@ -53,7 +56,11 @@ final class Variables
         // PHP turns a key such as '1' (from LOG_1) into an int; display() takes a string.
         $this->fromEnv = array_map('strval', array_keys($fromEnv));
 
-        $this->values = array_replace(self::set($defaults), self::set($fromEnv));
+        $defaults = self::set($defaults);
+        $this->values = array_replace($defaults, self::set($fromEnv));
+        foreach (array_keys($defaults) as $name) {
+            $this->defaulted[$this->display((string) $name)] = true;
+        }
     }
 
     /**
@@ -110,5 +117,29 @@ final class Variables
         $unread = array_map($this->display(...), array_values(array_diff($this->fromEnv, array_keys($this->read))));
         sort($unread);
         return $unread;
+    }
+
+    /**
+     * Returns the variables that took effect, by full name.
+     *
+     * Those are the names that were read and are set, with their winning value. Empty pattern
+     * variables stay; unset names are left out.
+     *
+     * @return array<string, string>
+     */
+    public function effective(): array
+    {
+        $effective = [];
+        foreach (array_intersect_key($this->values, $this->read) as $name => $value) {
+            $effective[$this->display((string) $name)] = $value;
+        }
+        ksort($effective);
+        return $effective;
+    }
+
+    /** @return array<string, true> full names that have an implementation default */
+    public function defaulted(): array
+    {
+        return $this->defaulted;
     }
 }

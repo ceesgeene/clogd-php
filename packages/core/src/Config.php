@@ -30,6 +30,7 @@ final class Config
         private readonly array $unread,
         private readonly Diagnostics $diagnostics,
         private readonly array $groupDirectives,     // referenced group => its directives
+        private readonly EnvExport $export,
     ) {}
 
     public static function builder(): ConfigBuilder
@@ -100,6 +101,16 @@ final class Config
     public function diagnostics(): array
     {
         return $this->diagnostics->all();
+    }
+
+    /**
+     * Returns the configuration written back out as variables: as given, expanded, or compact.
+     *
+     * Each form, loaded with the same settings and defaults, builds the same configuration.
+     */
+    public function exportEnv(): EnvExport
+    {
+        return $this->export;
     }
 
     /**

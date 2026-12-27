@@ -7,7 +7,7 @@ This is the development mono repo. Install the packages, not this repository:
 
 | Package | What it holds |
 | --- | --- |
-| [`clogd/core`](packages/core) | The Core profile: sinks, levels per channel, globs, groups, contexts, level ranges, vetoes and the channel hierarchy. No dependencies. |
+| [`clogd/core`](packages/core) | The Core profile: sinks, levels per channel, globs, groups, contexts, level ranges, vetoes, the channel hierarchy and configuration exports. No dependencies. |
 
 ```bash
 composer require clogd/core

@@ -156,6 +156,7 @@ final class ConfigTest extends TestCase
 
         self::assertSame([], $config->diagnostics()); // loads without errors
         self::assertSame(['stderr'], $config->sinks());
+        self::assertSame(['LOG_STDERR' => 'info'], $config->exportEnv()->effective());
 
         $lint = $config->lint();
         self::assertSame(['W_UNKNOWN_VARIABLE'], array_map(static fn(Diagnostic $d): string => $d->code->value, $lint));
@@ -183,8 +184,8 @@ final class ConfigTest extends TestCase
     {
         putenv('LOG_STDERR=info, app=debug');
         try {
-            self::assertSame(Config::builder()->build()->effective('stderr'), Config::fromEnv()->effective('stderr'));
-            self::assertSame('info, app=debug', Config::fromEnv()->effective('stderr')[0]['directive']);
+            self::assertSame(Config::builder()->build()->exportEnv()->effective(), Config::fromEnv()->exportEnv()->effective());
+            self::assertSame('info, app=debug', Config::fromEnv()->exportEnv()->effective()['LOG_STDERR']);
         } finally {
             putenv('LOG_STDERR');
         }
