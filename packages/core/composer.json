@@ -1,0 +1,13 @@
+{
+    "name": "clogd/core",
+    "description": "CLOGD (Compact Log Directives) for PHP: the Core profile.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["logging", "log-level", "configuration", "environment", "clogd"],
+    "require": {
+        "php": ">=8.3"
+    },
+    "autoload": {
+        "psr-4": { "Clogd\\": "src/" }
+    }
+}
