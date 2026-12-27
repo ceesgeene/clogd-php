@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Clogd;
 
+use Clogd\Extension\Glob;
 use Clogd\Internal\Loader;
 use Clogd\Internal\Name;
 use Clogd\Internal\Variables;
@@ -63,6 +64,10 @@ final class ConfigBuilder
      *
      * An option is a name, or a SinkOption such as SinkOption::secret('dsn'). null = any sink, no
      * options.
+     *
+     * A sink name with * or ? is a family, such as 'file_*': every active sink it matches gets its
+     * options, so the environment can add sinks of one kind. A sink's own entry wins, then the first
+     * family that matches it, in the order given.
      *
      * @param array<string, list<string|SinkOption>>|null $available
      */
@@ -196,8 +201,11 @@ final class ConfigBuilder
         }
         $defaults = $this->defaults;
         foreach (array_keys($defaults) as $name) {
-            if (isset($secret[strtoupper((string) $name)])) {
-                $defaults[$name] = EnvExport::REDACTED;
+            $name = (string) $name;
+            foreach (array_keys($secret) as $variable) {
+                if ($variable === strtoupper($name) || Glob::matches($variable, strtoupper($name))) {
+                    $defaults[$name] = EnvExport::REDACTED;
+                }
             }
         }
         $info = get_object_vars($this);

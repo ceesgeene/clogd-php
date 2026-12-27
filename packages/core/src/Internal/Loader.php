@@ -10,6 +10,7 @@ use Clogd\Diagnostic;
 use Clogd\DiagnosticCode;
 use Clogd\EnvExport;
 use Clogd\Extension\Diagnostics;
+use Clogd\Extension\Glob;
 use Clogd\Extension\Scanner;
 use Clogd\Extensions;
 use Clogd\Filter;
@@ -176,7 +177,7 @@ final class Loader
                 $this->d->add(DiagnosticCode::ReservedSink, $variable, $sink, 'A reserved word cannot be a sink name.');
                 return false;
             }
-            if ($this->available !== null && !array_key_exists($sink, $this->available)) {
+            if ($this->available !== null && $this->declared($sink) === null) {
                 $this->d->add(DiagnosticCode::UnknownSink, $variable, $sink, 'The implementation does not provide this sink.');
                 return false;
             }
@@ -208,7 +209,7 @@ final class Loader
             if ($value !== null) {
                 $sinkVariables[$sink] = ['variable' => $this->vars->display($env), 'directive' => $value];
             }
-            foreach ($this->available[$sink] ?? [] as $option) {
+            foreach ($this->declared($sink) ?? [] as $option) {
                 $variable = $env . '_' . strtoupper($option->name);
                 $value = $this->vars->get($variable);
                 if ($value !== null) {
@@ -337,5 +338,26 @@ final class Loader
             $filters[$sink] = $filter;
         }
         return [array_values($sinks), $directives, $filters];
+    }
+
+    /**
+     * Returns the options a sink declares, or null when the implementation does not provide it.
+     *
+     * A sink's own entry wins, then the first family (a name with * or ?) that matches it, in the
+     * order given.
+     *
+     * @return list<SinkOption>|null
+     */
+    private function declared(string $sink): ?array
+    {
+        if (isset($this->available[$sink])) {
+            return $this->available[$sink];
+        }
+        foreach ($this->available ?? [] as $name => $options) {
+            if (Glob::isGlob((string) $name) && Glob::matches((string) $name, $sink)) {
+                return $options;
+            }
+        }
+        return null;
     }
 }
