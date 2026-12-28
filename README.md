@@ -17,8 +17,10 @@ composer require clogd/extended  # Core and the extended profiles
 
 ```php
 use Clogd\Config;
+use Clogd\Extended\Profiles;
 
 $config = Config::builder()
+    ->extensions(Profiles::all())
     ->separator('.')                 // optional: "app" also covers "app.db"
     ->build();                       // reads getenv(); build($env) reads an array
 $filter = $config->filter('stderr'); // null when the sink is not active

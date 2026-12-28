@@ -13,6 +13,9 @@
         <testsuite name="extended-unit">
             <directory>packages/extended/tests/Unit</directory>
         </testsuite>
+        <testsuite name="extended-conformance">
+            <directory>packages/extended/tests/Conformance</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
