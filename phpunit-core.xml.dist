@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- clogd/core alone: loading a clogd/extended class fails (see packages/core/tests/bootstrap.php). -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="packages/core/tests/bootstrap.php"
+         colors="true"
+         failOnWarning="true"
+         failOnRisky="true">
+    <testsuites>
+        <testsuite name="core-unit">
+            <directory>packages/core/tests/Unit</directory>
+        </testsuite>
+        <testsuite name="core-conformance">
+            <directory>packages/core/tests/Conformance</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>packages/core/src</directory>
+        </include>
+    </source>
+</phpunit>

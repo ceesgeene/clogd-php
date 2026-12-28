@@ -8,9 +8,11 @@ This is the development mono repo. Install the packages, not this repository:
 | Package | What it holds |
 | --- | --- |
 | [`clogd/core`](packages/core) | The Core profile: sinks, levels per channel, globs, groups, contexts, level ranges, vetoes, the channel hierarchy and configuration exports. No dependencies. |
+| [`clogd/extended`](packages/extended) | The extended profiles on top of Core: Fields (`{status>=500}`), Patterns (`~"^Deprecated"`) and Spans (`[request{user=5}]`). |
 
 ```bash
-composer require clogd/core
+composer require clogd/core      # Core only
+composer require clogd/extended  # Core and the extended profiles
 ```
 
 ```php
@@ -35,7 +37,7 @@ PHP 8.3 or later and Composer.
 
 ```bash
 composer install
-composer test    # PHPUnit
+composer test    # clogd/core alone, then both packages
 composer cs      # PER Coding Style 3.0; composer cs-fix applies it
 composer analyse # PHPStan
 ```

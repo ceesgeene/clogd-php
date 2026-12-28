@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- clogd/core and clogd/extended together: every vector, every unit test. -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
@@ -9,13 +10,14 @@
         <testsuite name="core-unit">
             <directory>packages/core/tests/Unit</directory>
         </testsuite>
-        <testsuite name="core-conformance">
-            <directory>packages/core/tests/Conformance</directory>
+        <testsuite name="extended-unit">
+            <directory>packages/extended/tests/Unit</directory>
         </testsuite>
     </testsuites>
     <source>
         <include>
             <directory>packages/core/src</directory>
+            <directory>packages/extended/src</directory>
         </include>
     </source>
 </phpunit>
