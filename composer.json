@@ -1,12 +1,13 @@
 {
     "name": "clogd/clogd-php",
-    "description": "Development mono repo for clogd/core and clogd/extended. Not installable: require the packages.",
+    "description": "Development mono repo for clogd/core, clogd/extended and clogd/monolog. Not installable: require the packages.",
     "type": "project",
     "license": "MIT",
     "require": {
         "php": ">=8.3",
         "clogd/core": "@dev",
-        "clogd/extended": "@dev"
+        "clogd/extended": "@dev",
+        "clogd/monolog": "@dev"
     },
     "require-dev": {
         "phpunit/phpunit": "^10.5 || ^11.0",
@@ -20,14 +21,15 @@
             "url": "packages/*",
             "options": {
                 "symlink": true,
-                "versions": { "clogd/core": "0.1.x-dev", "clogd/extended": "0.1.x-dev" }
+                "versions": { "clogd/core": "0.1.x-dev", "clogd/extended": "0.1.x-dev", "clogd/monolog": "0.1.x-dev" }
             }
         }
     ],
     "autoload-dev": {
         "psr-4": {
             "Clogd\\Tests\\Core\\": "packages/core/tests/",
-            "Clogd\\Tests\\Extended\\": "packages/extended/tests/"
+            "Clogd\\Tests\\Extended\\": "packages/extended/tests/",
+            "Clogd\\Tests\\Monolog\\": "packages/monolog/tests/"
         }
     },
     "scripts": {

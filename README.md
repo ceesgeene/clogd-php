@@ -12,10 +12,12 @@ This is the development mono repo. Install the packages, not this repository:
 | --- | --- |
 | [`clogd/core`](packages/core) | The Core profile: sinks, levels per channel, globs, groups, contexts, level ranges, vetoes, the channel hierarchy and configuration exports. No dependencies. |
 | [`clogd/extended`](packages/extended) | The extended profiles on top of Core: Fields (`{status>=500}`), Patterns (`~"^Deprecated"`) and Spans (`[request{user=5}]`). |
+| [`clogd/monolog`](packages/monolog) | The Monolog 3 integration: each sink is a Monolog handler behind its own filter. |
 
 ```bash
 composer require clogd/core      # Core only
 composer require clogd/extended  # Core and the extended profiles
+composer require clogd/monolog   # for Monolog 3
 ```
 
 ```php
@@ -31,8 +33,6 @@ $filter = $config->filter('stderr'); // null when the sink is not active
 
 `Config::fromEnv()` is `Config::builder()->build()`: the environment with every setting at its default.
 
-Logger integrations live in their own repositories, such as `clogd/monolog`.
-
 `clogd/core` keeps its public API in `Clogd\`. Profile packages build on `Clogd\Extension\`;
 `Clogd\Internal\` may change in any release.
 
@@ -42,7 +42,7 @@ PHP 8.3 or later and Composer.
 
 ```bash
 composer install
-composer test    # clogd/core alone, then both packages
+composer test    # clogd/core alone, then all packages
 composer cs      # PER Coding Style 3.0; composer cs-fix applies it
 composer analyse # PHPStan
 ```

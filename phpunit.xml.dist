@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- clogd/core and clogd/extended together: every vector, every unit test. -->
+<!-- All packages together: every vector, every unit test. -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
@@ -16,11 +16,15 @@
         <testsuite name="extended-conformance">
             <directory>packages/extended/tests/Conformance</directory>
         </testsuite>
+        <testsuite name="monolog-unit">
+            <directory>packages/monolog/tests/Unit</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
             <directory>packages/core/src</directory>
             <directory>packages/extended/src</directory>
+            <directory>packages/monolog/src</directory>
         </include>
     </source>
 </phpunit>
