@@ -1,0 +1,73 @@
+name: Monorepo split
+
+# Copies each package to its own read-only repository, which Packagist reads: the history of
+# packages/<name> becomes the history of clogd/clogd-php-<name>. Runs for pushes to main and for
+# version tags; a tag is copied as the same tag on the package's split commit.
+#
+# Each split repository has a deploy key with write access; its private key is a secret here.
+# The split repositories' rulesets let only deploy keys push.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monorepo-split
+  cancel-in-progress: false
+
+jobs:
+  split:
+    name: Split ${{ matrix.package }}
+    if: github.repository == 'clogd/clogd-php'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: core
+            repository: clogd/clogd-php-core
+            secret: SPLIT_DEPLOY_KEY_CORE
+          - package: extended
+            repository: clogd/clogd-php-extended
+            secret: SPLIT_DEPLOY_KEY_EXTENDED
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # git subtree split needs the whole history
+
+      - name: Split packages/${{ matrix.package }}
+        id: split
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          if ! git cat-file -e "$GITHUB_SHA:packages/$PACKAGE"; then
+            echo "packages/$PACKAGE does not exist at this commit; nothing to split."
+            exit 0
+          fi
+          # The same history always gives the same split commits, so each push fast-forwards.
+          sha=$(git subtree split --prefix "packages/$PACKAGE" "$GITHUB_SHA")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Push to ${{ matrix.repository }}
+        if: steps.split.outputs.sha != ''
+        env:
+          SHA: ${{ steps.split.outputs.sha }}
+          REPOSITORY: ${{ matrix.repository }}
+          DEPLOY_KEY: ${{ secrets[matrix.secret] }}
+        run: |
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          # GitHub's published host keys, so the push doesn't trust whatever host answers.
+          curl -fsSL https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts -o StrictHostKeyChecking=yes"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            target="refs/tags/$GITHUB_REF_NAME"
+          else
+            target=refs/heads/main
+          fi
+          git push "git@github.com:$REPOSITORY.git" "$SHA:$target"
