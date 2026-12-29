@@ -1,0 +1,26 @@
+{
+    "name": "clogd/psr-log",
+    "description": "CLOGD (Compact Log Directives) for PSR-3: a filtering LoggerInterface per channel, over any PSR-3 logger per sink.",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://github.com/clogd/clogd-php",
+    "support": {
+        "issues": "https://github.com/clogd/clogd-php/issues",
+        "source": "https://github.com/clogd/clogd-php"
+    },
+    "keywords": ["logging", "psr-3", "log-level", "configuration", "environment", "clogd"],
+    "require": {
+        "php": ">=8.3",
+        "clogd/core": "0.1.*",
+        "psr/log": "^3.0"
+    },
+    "suggest": {
+        "clogd/extended": "Field filters, patterns and spans in directives"
+    },
+    "provide": {
+        "psr/log-implementation": "3.0.0"
+    },
+    "autoload": {
+        "psr-4": { "Clogd\\PsrLog\\": "src/" }
+    }
+}

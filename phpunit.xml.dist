@@ -16,11 +16,15 @@
         <testsuite name="extended-conformance">
             <directory>packages/extended/tests/Conformance</directory>
         </testsuite>
+        <testsuite name="psr-log-unit">
+            <directory>packages/psr-log/tests/Unit</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
             <directory>packages/core/src</directory>
             <directory>packages/extended/src</directory>
+            <directory>packages/psr-log/src</directory>
         </include>
     </source>
 </phpunit>

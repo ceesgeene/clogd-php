@@ -12,10 +12,12 @@ This is the development mono repo. Install the packages, not this repository:
 | --- | --- |
 | [`clogd/core`](packages/core) | The Core profile: sinks, levels per channel, globs, groups, contexts, level ranges, vetoes, the channel hierarchy and configuration exports. No dependencies. |
 | [`clogd/extended`](packages/extended) | The extended profiles on top of Core: Fields (`{status>=500}`), Patterns (`~"^Deprecated"`) and Spans (`[request{user=5}]`). |
+| [`clogd/psr-log`](packages/psr-log) | A PSR-3 logger per channel that sends each call to the PSR-3 logger of every sink that allows it. |
 
 ```bash
 composer require clogd/core      # Core only
 composer require clogd/extended  # Core and the extended profiles
+composer require clogd/psr-log   # for any PSR-3 logger
 ```
 
 ```php
