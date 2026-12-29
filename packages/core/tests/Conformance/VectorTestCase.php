@@ -155,6 +155,11 @@ abstract class VectorTestCase extends TestCase
             $filter = $config->filter($vector['sink']);
             $allowed = $filter !== null && !$filter->isOff() && $filter->allows($record);
             self::assertSame($case['expect'], $allowed, sprintf('%scase %d: %s', $label, $i, json_encode($case)));
+            if ($filter !== null && !$filter->isOff()) {
+                $channel = $filter->channel($record->channel());
+                self::assertSame($allowed, $channel->allows($record), sprintf('%scase %d, ChannelFilter: %s', $label, $i, json_encode($case)));
+                self::assertSame($filter->mayAllow($severity, $record->channel()), $channel->mayAllow($severity), sprintf('%scase %d, ChannelFilter::mayAllow()', $label, $i));
+            }
         }
     }
 

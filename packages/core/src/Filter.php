@@ -132,6 +132,28 @@ final class Filter
             }
         }
 
+        return $this->decide($record, $static, $conditionRules, $level);
+    }
+
+    /**
+     * Returns the decisions for one channel, with its rules resolved once.
+     *
+     * Get it when the logger for a channel is created: its mayAllow() and allows() then skip
+     * looking the channel up for every record, and decide exactly as this filter does.
+     */
+    public function channel(string $channel): ChannelFilter
+    {
+        [$static, $conditionRules] = $this->cache[$channel] ?? $this->forChannel($channel);
+        return new ChannelFilter($channel, $static, $conditionRules, $this->needsRecord, $this->vetoes === [], $this->decide(...));
+    }
+
+    /**
+     * The decision past the fast path: rules with conditions, then the vetoes.
+     *
+     * @param list<Rule> $conditionRules
+     */
+    private function decide(Record $record, Rule $static, array $conditionRules, int $level): bool
+    {
         $lookup = $this->lookup($record);
         $chosen = $static;
         foreach ($conditionRules as $rule) {
