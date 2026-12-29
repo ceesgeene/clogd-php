@@ -13,7 +13,8 @@
         "php": ">=8.3"
     },
     "suggest": {
-        "clogd/extended": "The extended profiles: Fields, Patterns and Spans"
+        "clogd/extended": "The extended profiles: Fields, Patterns and Spans",
+        "ext-apcu": "Cache the parsed configuration with Clogd\\ApcuCache"
     },
     "autoload": {
         "psr-4": { "Clogd\\": "src/" }

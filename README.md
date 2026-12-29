@@ -31,6 +31,31 @@ $filter = $config->filter('stderr'); // null when the sink is not active
 
 `Config::fromEnv()` is `Config::builder()->build()`: the environment with every setting at its default.
 
+### Caching the configuration
+
+Under PHP-FPM every request parses the `LOG_*` variables again. `CachedConfig::build()` skips that
+when a cache holds a `Config` for the same settings and variables; the key is
+`ConfigBuilder::fingerprint()`, so a changed variable or setting misses and builds again.
+
+```php
+use Clogd\ApcuCache;
+use Clogd\CachedConfig;
+
+$builder = Config::builder()->extensions(Profiles::all())->context('web');
+
+$config = CachedConfig::build($builder, ApcuCache::single());   // APCu: one entry per pool
+
+$config = CachedConfig::build(                                  // Symfony cache contracts
+    $builder,
+    fn(string $fingerprint, callable $build) => $cache->get('clogd.' . $fingerprint, fn() => $build()),
+);
+```
+
+The cache sees the configuration as built, secret sink options included, so it must be as private
+as the environment: APCu is, a shared Redis or file cache may not be. Without APCu,
+`ApcuCache` just builds. A long-running process (RoadRunner, FrankenPHP workers, Messenger) parses
+once anyway and gains nothing.
+
 Logger integrations live in their own repositories, such as `clogd/monolog`.
 
 `clogd/core` keeps its public API in `Clogd\`. Profile packages build on `Clogd\Extension\`;
