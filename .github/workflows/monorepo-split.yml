@@ -34,6 +34,9 @@ jobs:
           - package: extended
             repository: clogd/clogd-php-extended
             secret: SPLIT_DEPLOY_KEY_EXTENDED
+          - package: monolog
+            repository: clogd/clogd-php-monolog
+            secret: SPLIT_DEPLOY_KEY_MONOLOG
     steps:
       - uses: actions/checkout@v7
         with:
