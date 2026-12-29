@@ -57,6 +57,11 @@ final class UnsupportedTest extends TestCase
     public function testPatternsWithoutFields(): void
     {
         $patterns = new class implements PatternsExtension {
+            public function patterns(string $text, string $variable, Diagnostics $d): ?array
+            {
+                return null;
+            }
+
             public function template(string $regex, bool $negate, string $variable, Diagnostics $d): ?Condition
             {
                 return null;
