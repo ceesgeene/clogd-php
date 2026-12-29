@@ -155,6 +155,31 @@ final class ConfigBuilder
     }
 
     /**
+     * Returns a hash of the settings and of the variables build($env) would read, for a cache key.
+     *
+     * Two builders with the same settings give the same fingerprint for the same variables; any
+     * change to a setting, to a variable with the prefix or to the library's Config::VERSION gives
+     * another. Secret values only enter the hash.
+     *
+     * @param array<string, string>|null $env the variables; null = getenv()
+     */
+    public function fingerprint(#[\SensitiveParameter] ?array $env = null): string
+    {
+        $prefix = strtoupper($this->prefix);
+        $compact = rtrim($prefix, '_');
+        $mine = [];
+        foreach ($env ?? getenv() as $name => $value) {
+            $upper = strtoupper((string) $name);
+            if ($upper === $compact || str_starts_with($upper, $prefix)) {
+                $mine[$upper] = (string) $value;
+            }
+        }
+        ksort($mine);
+
+        return sha1(Config::VERSION . "\0" . serialize($this) . "\0" . serialize($mine));
+    }
+
+    /**
      * Returns a copy with the given settings changed.
      *
      * null keeps a setting; for the settings that may be null, false keeps it.

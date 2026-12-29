@@ -12,6 +12,13 @@ use Clogd\Internal\Name;
 final class Config
 {
     /**
+     * The version of what a built Config holds. Raised whenever a release would build a different
+     * Config from the same settings and variables, so a cached one from an older release is never
+     * reused (see ConfigBuilder::fingerprint()).
+     */
+    public const VERSION = 1;
+
+    /**
      * @param list<string> $sinks
      * @param array<string, list<array{variable: string, directive: string}>> $directives sink => its directives
      * @param array<string, Filter> $filters
