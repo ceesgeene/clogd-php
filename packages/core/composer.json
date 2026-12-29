@@ -3,6 +3,11 @@
     "description": "CLOGD (Compact Log Directives) for PHP: the Core profile. Add clogd/extended for field, pattern and span filters.",
     "type": "library",
     "license": "MIT",
+    "homepage": "https://github.com/clogd/clogd-php",
+    "support": {
+        "issues": "https://github.com/clogd/clogd-php/issues",
+        "source": "https://github.com/clogd/clogd-php"
+    },
     "keywords": ["logging", "log-level", "configuration", "environment", "clogd"],
     "require": {
         "php": ">=8.3"
