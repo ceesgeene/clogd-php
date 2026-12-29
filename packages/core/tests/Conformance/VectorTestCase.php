@@ -107,6 +107,26 @@ abstract class VectorTestCase extends TestCase
     }
 
     /**
+     * Checks that a serialized and restored configuration decides as the original, for a cache.
+     *
+     * @param array<string, mixed> $vector
+     */
+    #[DataProvider('vectors')]
+    public function testSerialized(array $vector): void
+    {
+        [$config] = $this->build($vector, $vector['env']);
+        if ($config === null) {
+            self::assertTrue(true, 'a refused configuration is never cached');
+            return;
+        }
+        $copy = unserialize(serialize($config));
+        self::assertInstanceOf(Config::class, $copy);
+        self::assertSame($config->sinks(), $copy->sinks(), 'active sinks');
+        self::assertSame($config->exportEnv()->effective(), $copy->exportEnv()->effective(), 'effective export');
+        $this->assertCases($vector, $copy, 'serialized: ');
+    }
+
+    /**
      * Builds the configuration, or null when it is refused, with its diagnostics either way.
      *
      * The diagnostics come as codes and as the diagnostics themselves.

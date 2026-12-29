@@ -71,6 +71,40 @@ final class Filter
     }
 
     /**
+     * Serializes the filter without its per-channel cache, which fills again as records arrive.
+     *
+     * @return array{default: array{int, int}, rules: list<Rule>, defaultRule: Rule, offRule: Rule, channelVetoes: list<ChannelMatch>, vetoes: list<list<list<Condition>>>, needsRecord: bool, spans: ?SpansExtension, separator: ?string}
+     */
+    public function __serialize(): array
+    {
+        return [
+            'default' => $this->default,
+            'rules' => $this->rules,
+            'defaultRule' => $this->defaultRule,
+            'offRule' => $this->offRule,
+            'channelVetoes' => $this->channelVetoes,
+            'vetoes' => $this->vetoes,
+            'needsRecord' => $this->needsRecord,
+            'spans' => $this->spans,
+            'separator' => $this->separator,
+        ];
+    }
+
+    /** @param array{default: array{int, int}, rules: list<Rule>, defaultRule: Rule, offRule: Rule, channelVetoes: list<ChannelMatch>, vetoes: list<list<list<Condition>>>, needsRecord: bool, spans: ?SpansExtension, separator: ?string} $data */
+    public function __unserialize(array $data): void
+    {
+        $this->default = $data['default'];
+        $this->rules = $data['rules'];
+        $this->defaultRule = $data['defaultRule'];
+        $this->offRule = $data['offRule'];
+        $this->channelVetoes = $data['channelVetoes'];
+        $this->vetoes = $data['vetoes'];
+        $this->needsRecord = $data['needsRecord'];
+        $this->spans = $data['spans'];
+        $this->separator = $data['separator'];
+    }
+
+    /**
      * @param list<array{variable: string, directive: string}> $directives in order: LOG_LEVEL, then the sink's directives
      * @param list<list<list<Condition>>> $patternVetoes from the exclude variables and the global includes
      * @param list<Condition> $includes "template does not match P" conditions from this sink's include variables
