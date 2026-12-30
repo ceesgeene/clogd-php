@@ -3,6 +3,9 @@
 [CLOGD (Compact Log Directives)](https://github.com/clogd/clogd-spec) for PHP: configure which log
 records reach which sink through `LOG_*` environment variables.
 
+Implements [CLOGD 0.2](https://clogd.github.io/spec/0.2/): `clogd/core` the Core profile,
+`clogd/extended` also Fields, Patterns and Spans (`clogd 0.2 core+fields+patterns+spans`).
+
 This is the development mono repo. Install the packages, not this repository:
 
 | Package | What it holds |
