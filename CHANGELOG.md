@@ -5,6 +5,12 @@ All notable changes to `clogd/core` and `clogd/extended` are listed here. The pa
 
 ## [Unreleased]
 
+### Added
+
+- `Filter::check()` decides from the level and channel alone where it can: `Verdict::Drop`,
+    `Verdict::Pass`, or `Verdict::NeedsRecord` when fields decide. An adapter builds a `Record`
+    and calls `allows()` only for `NeedsRecord`; with level-only rules, that is never.
+
 ### Changed
 
 - Faster: directives without brackets or quotes are scanned in one step, and `allows()` and

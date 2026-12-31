@@ -156,9 +156,42 @@ final class Filter
     }
 
     /**
+     * Decides from the level and channel alone where it can.
+     *
+     * Drop and Pass are final; NeedsRecord means: build a Record and call allows(). It reads no
+     * fields, so an adapter can call it before building a Record or running processors.
+     */
+    public function check(int $level, string $channel): Verdict
+    {
+        $level = $level < 1 ? 1 : ($level > self::HIGHEST ? self::HIGHEST : $level); // as in allows()
+        [$static, $conditionRules] = $this->cache[$channel] ?? $this->forChannel($channel);
+
+        $any = $level >= $static->level && $level < $static->below;
+        if ($conditionRules === []) { // the common case: the static rule alone decides the level
+            if (!$any) {
+                return Verdict::Drop;
+            }
+            return $this->vetoes === [] ? Verdict::Pass : Verdict::NeedsRecord;
+        }
+
+        // allows() picks one of these rules: does any of them, or all of them, pass this level?
+        $all = $any;
+        foreach ($conditionRules as $rule) {
+            $passes = $level >= $rule->level && $level < $rule->below;
+            $any = $any || $passes;
+            $all = $all && $passes;
+        }
+
+        if (!$any) {
+            return Verdict::Drop;
+        }
+        return $all && $this->vetoes === [] ? Verdict::Pass : Verdict::NeedsRecord;
+    }
+
+    /**
      * Tells whether any rule could let this level through: a cheap upper bound.
      *
-     * It reads no fields, so it needs no Record.
+     * It reads no fields, so it needs no Record. Same as check() !== Verdict::Drop.
      */
     public function mayAllow(int $level, string $channel): bool
     {

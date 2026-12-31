@@ -12,11 +12,12 @@ use Clogd\Extensions;
 use Clogd\Filter;
 use Clogd\Level;
 use Clogd\Record;
+use Clogd\Verdict;
 use Clogd\Tests\Core\Conformance\VectorRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** The level-only fast path in allows(), needsRecord(), channel vetoes, and what field filters read. */
+/** The level-only fast path in allows(), check(), needsRecord(), channel vetoes, and what field filters read. */
 final class FilterTest extends TestCase
 {
     public function testLevelOnlyFilterNeedsNoRecord(): void
@@ -93,6 +94,66 @@ final class FilterTest extends TestCase
         self::assertTrue($filter->mayAllow(Level::Error->value, 'app'));
         self::assertFalse($filter->allows(new VectorRecord('app', Level::Error->value, ['uid' => 1])));
         self::assertTrue($filter->allows(new VectorRecord('app', Level::Error->value, ['uid' => 2])));
+    }
+
+    public function testCheckPassesLevelOnlyChannelsWithoutARecord(): void
+    {
+        $filter = self::filter('warning, php=error, cron=off, !cron.daily');
+        self::assertSame(Verdict::Pass, $filter->check(Level::Warning->value, 'app'));
+        self::assertSame(Verdict::Drop, $filter->check(Level::Info->value, 'app'));
+        self::assertSame(Verdict::Drop, $filter->check(Level::Warning->value, 'php'));
+        self::assertSame(Verdict::Drop, $filter->check(Level::Emergency->value, 'cron'));
+        self::assertSame(Verdict::Drop, $filter->check(Level::Emergency->value, 'cron.daily'));
+    }
+
+    public function testCheckNeedsTheRecordOnlyWhereTheRulesDisagree(): void
+    {
+        $filter = self::filter('error, app{uid=1}=debug..info', self::fields());
+        self::assertSame(Verdict::NeedsRecord, $filter->check(Level::Debug->value, 'app')); // only the condition rule
+        self::assertSame(Verdict::Drop, $filter->check(Level::Warning->value, 'app')); // neither rule
+        self::assertSame(Verdict::NeedsRecord, $filter->check(Level::Error->value, 'app')); // only the static rule
+        self::assertSame(Verdict::Pass, $filter->check(Level::Error->value, 'cron')); // no condition rule here
+
+        $filter = self::filter('error, app{uid=1}=debug', self::fields());
+        self::assertSame(Verdict::Pass, $filter->check(Level::Error->value, 'app')); // both rules pass
+        self::assertSame(Verdict::NeedsRecord, $filter->check(Level::Info->value, 'app'));
+    }
+
+    public function testCheckNeedsTheRecordForFieldVetoes(): void
+    {
+        $filter = self::filter('info, !{uid=1}', self::fields());
+        self::assertSame(Verdict::NeedsRecord, $filter->check(Level::Info->value, 'app'));
+        self::assertSame(Verdict::Drop, $filter->check(Level::Debug->value, 'app'));
+    }
+
+    /** check() agrees with mayAllow() and allows() for every level, channel and record. */
+    #[DataProvider('checkCases')]
+    public function testCheckAgreesWithAllows(string $directives): void
+    {
+        $filter = self::filter($directives, self::fields());
+        foreach (['app', 'app.db', 'cron', 'php'] as $channel) {
+            for ($level = 0; $level <= 26; ++$level) {
+                $verdict = $filter->check($level, $channel);
+                self::assertSame($verdict !== Verdict::Drop, $filter->mayAllow($level, $channel), "$channel $level");
+                foreach ([[], ['uid' => 1], ['uid' => 2]] as $fields) {
+                    $allows = $filter->allows(new VectorRecord($channel, $level, $fields));
+                    if ($verdict === Verdict::Drop) {
+                        self::assertFalse($allows, "$channel $level");
+                    } elseif ($verdict === Verdict::Pass) {
+                        self::assertTrue($allows, "$channel $level");
+                    }
+                }
+            }
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function checkCases(): iterable
+    {
+        yield 'levels' => ['warning, php=error, cron=off'];
+        yield 'range' => ['info..warning, app.db=trace'];
+        yield 'condition rule' => ['error, app{uid=1}=debug..info'];
+        yield 'veto' => ['info, !{uid=1}, !cron'];
     }
 
     public function testFieldFiltersReadOnlyTheRecordsOwnFields(): void
