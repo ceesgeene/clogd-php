@@ -9,7 +9,8 @@ All notable changes to `clogd/core` and `clogd/extended` are listed here. The pa
 
 - `Filter::check()` decides from the level and channel alone where it can: `Verdict::Drop`,
     `Verdict::Pass`, or `Verdict::NeedsRecord` when fields decide. An adapter builds a `Record`
-    and calls `allows()` only for `NeedsRecord`; with level-only rules, that is never.
+    and calls `allows()` only for `NeedsRecord`; with level-only rules, that is never. The filter
+    keeps each verdict per channel and severity, so `check()` and `mayAllow()` are one array read.
 
 ### Changed
 

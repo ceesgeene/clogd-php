@@ -21,6 +21,9 @@ final class Filter
     /** @var array<string, array{Rule, list<Rule>}> channel => [static rule (or the default), rules with conditions] */
     private array $cache = [];
 
+    /** @var array<string, array<int, Verdict>> channel => severity (1-24) => what check() returns */
+    private array $verdicts = [];
+
     private readonly Rule $defaultRule;
 
     /** The rule that passes nothing: for a channel that a channel veto drops. */
@@ -163,7 +166,24 @@ final class Filter
      */
     public function check(int $level, string $channel): Verdict
     {
-        $level = $level < 1 ? 1 : ($level > self::HIGHEST ? self::HIGHEST : $level); // as in allows()
+        // One array read once this channel met this severity.
+        return $this->verdicts[$channel][$level] ?? $this->remember($level, $channel);
+    }
+
+    /** Works out a verdict for check() and keeps it, filled per severity as records arrive. */
+    private function remember(int $level, string $channel): Verdict
+    {
+        $clamped = $level < 1 ? 1 : ($level > self::HIGHEST ? self::HIGHEST : $level); // as in allows()
+        $verdict = $this->verdict($clamped, $channel);
+        if ($level === $clamped) { // a severity outside 1-24 is not kept: one slot per severity
+            $this->verdicts[$channel][$level] = $verdict;
+        }
+        return $verdict;
+    }
+
+    /** Decides what check() returns for a severity in 1-24. */
+    private function verdict(int $level, string $channel): Verdict
+    {
         [$static, $conditionRules] = $this->cache[$channel] ?? $this->forChannel($channel);
 
         $any = $level >= $static->level && $level < $static->below;
@@ -191,21 +211,11 @@ final class Filter
     /**
      * Tells whether any rule could let this level through: a cheap upper bound.
      *
-     * It reads no fields, so it needs no Record. Same as check() !== Verdict::Drop.
+     * It reads no fields, so it needs no Record. It is check() !== Verdict::Drop.
      */
     public function mayAllow(int $level, string $channel): bool
     {
-        $level = $level < 1 ? 1 : ($level > self::HIGHEST ? self::HIGHEST : $level); // as in allows()
-        [$static, $conditionRules] = $this->cache[$channel] ?? $this->forChannel($channel);
-        if ($level >= $static->level && $level < $static->below) {
-            return true;
-        }
-        foreach ($conditionRules as $rule) {
-            if ($level >= $rule->level && $level < $rule->below) {
-                return true;
-            }
-        }
-        return false;
+        return ($this->verdicts[$channel][$level] ?? $this->remember($level, $channel)) !== Verdict::Drop;
     }
 
     /**
