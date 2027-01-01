@@ -1,0 +1,19 @@
+name: Benchmark
+
+# Benchmarks a pull request against its base with clogd-bench, on one runner, and shows the change
+# per scenario in the run's summary. Informational: a slower number does not fail the pull request.
+
+on:
+  pull_request:
+    paths:
+      - "packages/*/src/**"
+      - ".github/workflows/benchmark.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    uses: clogd/clogd-bench/.github/workflows/compare.yml@main
+    with:
+      language: php
